@@ -1,1 +1,55 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"distribuim-80438","appId":"1:805457744542:android:b8ee239cbadc912f6da18f","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"distribuim-80438","configurations":{"android":"1:805457744542:android:b8ee239cbadc912f6da18f","ios":"1:805457744542:ios:7b7fc603d05f407e6da18f","macos":"1:805457744542:ios:7b7fc603d05f407e6da18f","web":"1:805457744542:web:6150507179b8c1a56da18f","windows":"1:805457744542:web:6b7ecf4a90a3ff5b6da18f"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        ".cache"
+      ],
+      "predeploy": [
+        "npm --prefix functions run build"
+      ]
+    }
+  ],
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "functions": {
+      "port": 5001
+    },
+    "ui": {
+      "enabled": false
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "distribuim-80438",
+          "appId": "1:805457744542:android:b8ee239cbadc912f6da18f",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "distribuim-80438",
+          "configurations": {
+            "android": "1:805457744542:android:b8ee239cbadc912f6da18f",
+            "ios": "1:805457744542:ios:7b7fc603d05f407e6da18f",
+            "macos": "1:805457744542:ios:7b7fc603d05f407e6da18f",
+            "web": "1:805457744542:web:6150507179b8c1a56da18f",
+            "windows": "1:805457744542:web:6b7ecf4a90a3ff5b6da18f"
+          }
+        }
+      }
+    }
+  }
+}

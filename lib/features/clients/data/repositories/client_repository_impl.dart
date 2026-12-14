@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/error/firebase_callable_failure.dart';
 import '../../domain/entities/cliente.dart';
 import '../../domain/repositories/client_repository.dart';
 import '../datasources/client_remote_data_source.dart';
@@ -83,9 +84,9 @@ class ClientRepositoryImpl implements ClientRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao registrar cliente: $e');
-      throw ServerFailure(
-        'Não foi possível salvar o cliente. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage: 'Não foi possível salvar o cliente. Tente novamente.',
       );
     }
   }
@@ -117,9 +118,10 @@ class ClientRepositoryImpl implements ClientRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao atualizar cliente: $e');
-      throw ServerFailure(
-        'Não foi possível atualizar o cliente. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage:
+            'Não foi possível atualizar o cliente. Tente novamente.',
       );
     }
   }
@@ -131,9 +133,9 @@ class ClientRepositoryImpl implements ClientRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao excluir cliente: $e');
-      throw ServerFailure(
-        'Não foi possível excluir o cliente. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage: 'Não foi possível excluir o cliente. Tente novamente.',
       );
     }
   }
