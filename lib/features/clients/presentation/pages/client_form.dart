@@ -11,6 +11,7 @@ import '../../../auth/domain/entities/usuario.dart';
 import '../../../auth/presentation/cubit/session_cubit.dart';
 import '../../../auth/presentation/cubit/session_state.dart';
 import '../../domain/entities/cliente.dart';
+import '../../domain/validators/telefone_validator.dart';
 import '../cubit/client_form_cubit.dart';
 import '../cubit/client_form_state.dart';
 import '../cubit/motorista_list_cubit.dart';
@@ -38,6 +39,7 @@ class _ClientFormState extends State<ClientForm> {
   ];
 
   // Controllers para pegar o texto de cada campo
+  final _formKey = GlobalKey<FormState>();
   final _nomeController = TextEditingController();
   final _enderecoController = TextEditingController();
   final _telefoneController = TextEditingController();
@@ -104,61 +106,67 @@ class _ClientFormState extends State<ClientForm> {
             body: SafeArea(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(36),
-                child: Column(
-                  children: [
-                    Input(
-                      label: 'Nome*',
-                      hintText: 'Digite o nome do cliente',
-                      controller: _nomeController,
-                    ),
-                    const SizedBox(height: 20),
-                    Input(
-                      label: 'Endereço*',
-                      hintText: 'Digite o endereço do cliente',
-                      controller: _enderecoController,
-                    ),
-                    const SizedBox(height: 20),
-                    Dropdown(
-                      options: _cities,
-                      hintText: 'Cidade*',
-                      initialSelection: _cidadeSelecionada,
-                      onChanged: (valor) {
-                        setState(() => _cidadeSelecionada = valor);
-                        debugPrint('Cidade selecionada: $valor');
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    Input(
-                      label: 'Telefone*',
-                      hintText: 'Digite o telefone do cliente',
-                      controller: _telefoneController,
-                    ),
-                    const SizedBox(height: 20),
-                    Input(
-                      label: 'Complemento ou ponto de referência',
-                      hintText:
-                          'Digite o complemento ou ponto de referência do cliente',
-                      controller: _complementoController,
-                    ),
-                    if (isAdmin) ...[
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      Input(
+                        label: 'Nome*',
+                        hintText: 'Digite o nome do cliente',
+                        controller: _nomeController,
+                      ),
                       const SizedBox(height: 20),
-                      _MotoristaResponsavelField(
-                        idResponsavelAtual:
-                            widget.cliente?.idMotoristaResp,
-                        onChanged: (usuario) {
-                          setState(() => _responsavelSelecionado = usuario);
+                      Input(
+                        label: 'Endereço*',
+                        hintText: 'Digite o endereço do cliente',
+                        controller: _enderecoController,
+                      ),
+                      const SizedBox(height: 20),
+                      Dropdown(
+                        options: _cities,
+                        hintText: 'Cidade*',
+                        initialSelection: _cidadeSelecionada,
+                        onChanged: (valor) {
+                          setState(() => _cidadeSelecionada = valor);
+                          debugPrint('Cidade selecionada: $valor');
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      Input(
+                        label: 'Telefone*',
+                        hintText: 'Digite o telefone do cliente',
+                        controller: _telefoneController,
+                        keyboardType: TextInputType.phone,
+                        validator: (value) => telefoneValido(value ?? '')
+                            ? null
+                            : 'Informe um telefone válido com DDD (10 ou 11 dígitos, com +55 opcional).',
+                      ),
+                      const SizedBox(height: 20),
+                      Input(
+                        label: 'Complemento ou ponto de referência',
+                        hintText:
+                            'Digite o complemento ou ponto de referência do cliente',
+                        controller: _complementoController,
+                      ),
+                      if (isAdmin) ...[
+                        const SizedBox(height: 20),
+                        _MotoristaResponsavelField(
+                          idResponsavelAtual: widget.cliente?.idMotoristaResp,
+                          onChanged: (usuario) {
+                            setState(() => _responsavelSelecionado = usuario);
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      CheckBox(
+                        label: "Permitir vendas a prazo para este cliente?",
+                        value: _permiteVendasAPrazo,
+                        onChanged: (value) {
+                          setState(() => _permiteVendasAPrazo = value);
                         },
                       ),
                     ],
-                    const SizedBox(height: 20),
-                    CheckBox(
-                      label: "Permitir vendas a prazo para este cliente?",
-                      value: _permiteVendasAPrazo,
-                      onChanged: (value) {
-                        setState(() => _permiteVendasAPrazo = value);
-                      },
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -178,19 +186,21 @@ class _ClientFormState extends State<ClientForm> {
                   onPressed: salvando
                       ? null
                       : () {
+                          if (!_formKey.currentState!.validate()) {
+                            return;
+                          }
+
                           final currentSessionState = context
                               .read<SessionCubit>()
                               .state;
                           final usuarioLogado =
                               currentSessionState is SessionAuthenticated
-                                  ? currentSessionState.usuario
-                                  : null;
-                          final isAdminLogado =
-                              usuarioLogado?.isAdmin ?? false;
+                              ? currentSessionState.usuario
+                              : null;
+                          final isAdminLogado = usuarioLogado?.isAdmin ?? false;
 
-                          if (_nomeController.text.isEmpty ||
-                              _telefoneController.text.isEmpty ||
-                              _enderecoController.text.isEmpty ||
+                          if (_nomeController.text.trim().isEmpty ||
+                              _enderecoController.text.trim().isEmpty ||
                               _cidadeSelecionada == null ||
                               (isAdminLogado &&
                                   _responsavelSelecionado == null)) {
@@ -217,8 +227,8 @@ class _ClientFormState extends State<ClientForm> {
 
                           final nome = _nomeController.text.trim();
                           final rua = _enderecoController.text.trim();
-                          final complemento =
-                              _complementoController.text.trim();
+                          final complemento = _complementoController.text
+                              .trim();
                           final cidade = _cidadeSelecionada!;
                           final telefone = _telefoneController.text.trim();
                           final cubit = context.read<ClientFormCubit>();
@@ -298,8 +308,7 @@ class _MotoristaResponsavelFieldState
       create: (_) => getIt<MotoristaListCubit>()..carregarMotoristas(),
       child: BlocConsumer<MotoristaListCubit, MotoristaListState>(
         listenWhen: (previous, current) =>
-            current is MotoristaListLoaded &&
-            previous is! MotoristaListLoaded,
+            current is MotoristaListLoaded && previous is! MotoristaListLoaded,
         listener: (context, state) {
           if (state is! MotoristaListLoaded) {
             return;
@@ -318,8 +327,7 @@ class _MotoristaResponsavelFieldState
           }
         },
         builder: (context, state) {
-          if (state is MotoristaListInitial ||
-              state is MotoristaListLoading) {
+          if (state is MotoristaListInitial || state is MotoristaListLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
@@ -352,8 +360,7 @@ class _MotoristaResponsavelFieldState
             options: usuariosPorRotulo.keys.toList(),
             hintText: 'Motorista responsável*',
             initialSelection: _initialSelection,
-            onChanged: (rotulo) =>
-                widget.onChanged(usuariosPorRotulo[rotulo]),
+            onChanged: (rotulo) => widget.onChanged(usuariosPorRotulo[rotulo]),
           );
         },
       ),

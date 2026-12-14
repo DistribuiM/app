@@ -35,14 +35,6 @@ export const excluirCliente = onCall(async (request) => {
   return null;
 });
 
-export const buscarClientePorTelefone = onCall(async (request) => {
-  return clients.buscarClientePorTelefone(
-    db,
-    emailFrom(request),
-    request.data,
-  );
-});
-
 export const registrarEntrega = onCall(async (request) => {
   await deliveries.registrarEntrega(db, emailFrom(request), request.data);
   return null;

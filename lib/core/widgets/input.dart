@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 
 class Input extends StatelessWidget {
-  const Input({super.key, required this.label, required this.hintText, this.numberInput = false, this.controller});
+  const Input({
+    super.key,
+    required this.label,
+    required this.hintText,
+    this.numberInput = false,
+    this.controller,
+    this.keyboardType,
+    this.validator,
+  });
+
   final String label;
   final String hintText;
   final bool numberInput;
   final TextEditingController? controller;
+  final TextInputType? keyboardType;
+  final FormFieldValidator<String>? validator;
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +31,12 @@ class Input extends StatelessWidget {
           ),
         ],
       ),
-      child: TextField(
+      child: TextFormField(
         controller: controller,
-        keyboardType: numberInput ? TextInputType.number : TextInputType.text,
+        keyboardType:
+            keyboardType ??
+            (numberInput ? TextInputType.number : TextInputType.text),
+        validator: validator,
         decoration: InputDecoration(
           labelText: label,
           hintText: hintText,
