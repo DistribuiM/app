@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && firebase emulators:exec --project demo-distribuim --only firestore \"node --test --test-concurrency=1 test/*.test.mjs\"",
-    "migrate:phone-index": "npm run build && node lib/scripts/backfill-phone-index.js"
+    "cleanup:phone-index": "npm run build && node lib/scripts/delete-phone-index.js"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

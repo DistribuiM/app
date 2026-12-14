@@ -112,8 +112,9 @@ existindo para o DeliveryFormCubit.
   admin envia, motoristaResponsavel; NUNCA escreve financeiro,
   ultimasEntregas nem id. O motorista não vê o campo de responsável; o
   admin vê o dropdown pré-selecionado com o responsável atual, ou vazio e
-  obrigatório se ele não estiver na lista de motoristas. O telefone
-  continua único, ignorando o próprio cliente. Limitações conhecidas:
+  obrigatório se ele não estiver na lista de motoristas. O telefone não é
+  único; validar no formulário e na Cloud Function o formato brasileiro com
+  DDD (10 ou 11 dígitos, com +55 opcional). Limitações conhecidas:
   entregas antigas mantêm nome e cidade antigos do cliente, e o checkbox
   de vendas a prazo não é salvo.
 - Editar entrega: admin edita qualquer entrega; motorista só as dele (o
@@ -166,9 +167,9 @@ best-effort); a LoginPage mostra state.message. Se a sessão não puder ser
 verificada ao abrir o app, o SessionCubit a trata como deslogada (emite
 SessionUnauthenticated e faz signOut best-effort). Em métodos async, use
 await explícito dentro do try, senão o catch não captura o erro. Métodos
-sem uso (registrarMotorista, buscarClientePorId, buscarClientePorTelefone,
-buscarEntregaPorId) foram mantidos de propósito para telas futuras e
-ainda engolem erros: não apagar nem alterar sem pedido.
+sem uso (registrarMotorista, buscarClientePorId, buscarEntregaPorId) foram
+mantidos de propósito para telas futuras e ainda engolem erros: não apagar
+nem alterar sem pedido.
 
 # Injeção de dependência
 get_it com registro MANUAL em lib/core/di/injection_container.dart.

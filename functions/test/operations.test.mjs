@@ -18,7 +18,6 @@ import {
   registrarPagamento,
   atualizarPagamento,
 } from '../lib/payment_operations.js';
-import { normalizePhone, phoneIndexId } from '../lib/phone_index.js';
 
 const projectId = 'demo-distribuim';
 const app = initializeApp({ projectId }, `operations-${process.pid}`);
@@ -78,9 +77,6 @@ async function seedClient(id, overrides = {}) {
     ...overrides,
   };
   await db.collection('clientes').doc(id).set(data);
-  const normalizedPhone = normalizePhone(data.telefone);
-  await db.collection('telefone_indices').doc(phoneIndexId(normalizedPhone))
-    .set({ clienteId: id });
   return data;
 }
 
@@ -98,70 +94,62 @@ after(async () => {
   await deleteApp(app);
 });
 
-test('phone normalization and index ids are stable and do not expose phone digits', () => {
-  assert.equal(normalizePhone('+55 (11) 99999-9999'), '5511999999999');
-  assert.equal(
-    phoneIndexId('5511999999999'),
-    phoneIndexId('5511999999999'),
-  );
-  assert.notEqual(phoneIndexId('5511999999999'), '5511999999999');
-  assert.throws(() => normalizePhone('---'));
-});
-
-test('client creation reserves the normalized phone in the same transaction', async () => {
-  await registrarCliente(db, 'driver@example.com', {
-    nome: 'Novo cliente',
-    rua: 'Rua B',
-    complemento: '',
-    cidade: 'Santos',
-    telefone: '(11) 99999-8888',
-    idMotoristaResp: 'driver@example.com',
-    permiteVendasAPrazo: true,
-  });
-
-  const clients = await db.collection('clientes').get();
-  assert.equal(clients.size, 1);
-  const client = clients.docs[0];
-  assert.equal(client.data().motoristaResponsavel.id, 'driver@example.com');
-  const index = await db.collection('telefone_indices')
-    .doc(phoneIndexId('11999998888'))
-    .get();
-  assert.equal(index.data().clienteId, client.id);
-});
-
-test('client creation rejects normalized duplicates and forces driver assignment', async () => {
+test('client creation allows duplicate phones and forces driver assignment', async () => {
   await seedClient('existing-client');
 
-  await assert.rejects(
-    registrarCliente(db, 'driver@example.com', {
-      nome: 'Duplicado',
-      rua: 'Rua B',
-      complemento: '',
-      cidade: 'Santos',
-      telefone: '(11) 99999-9999',
-      idMotoristaResp: 'driver@example.com',
-    }),
-    (error) => error.code === 'already-exists',
-  );
   await registrarCliente(db, 'driver@example.com', {
-    nome: 'Outro',
+    nome: 'Mesmo telefone',
     rua: 'Rua B',
     complemento: '',
     cidade: 'Santos',
-    telefone: '11999998888',
+    telefone: '+55 (11) 99999-9999',
     idMotoristaResp: 'other@example.com',
   });
   const clients = await db.collection('clientes').get();
   assert.equal(clients.size, 2);
   assert.equal(
-    clients.docs.find((client) => client.data().nome === 'Outro')
+    clients.docs.find((client) => client.data().nome === 'Mesmo telefone')
       .data().motoristaResponsavel.id,
     'driver@example.com',
   );
+  assert.equal(
+    clients.docs.find((client) => client.data().nome === 'Mesmo telefone')
+      .data().telefone,
+    '+55 (11) 99999-9999',
+  );
+  assert.equal((await db.collection('telefone_indices').get()).size, 0);
 });
 
-test('client update changes only profile fields and safely replaces its phone index', async () => {
+test('client creation and update reject invalid phone formats', async () => {
+  await assert.rejects(
+    registrarCliente(db, 'driver@example.com', {
+      nome: 'Telefone inválido',
+      rua: 'Rua B',
+      complemento: '',
+      cidade: 'Santos',
+      telefone: '99999-1234',
+      idMotoristaResp: 'driver@example.com',
+    }),
+    (error) => error.code === 'invalid-argument',
+  );
+
   await seedClient('client-1');
+  await assert.rejects(
+    atualizarCliente(db, 'driver@example.com', {
+      id: 'client-1',
+      nome: 'Cliente',
+      rua: 'Rua A',
+      complemento: '',
+      cidade: 'Santos',
+      telefone: '+1 (11) 99999-1234',
+    }),
+    (error) => error.code === 'invalid-argument',
+  );
+});
+
+test('client update allows a phone already used by another client', async () => {
+  await seedClient('client-1');
+  await seedClient('client-2', { telefone: '(11) 98888-7777' });
 
   await atualizarCliente(db, 'driver@example.com', {
     id: 'client-1',
@@ -169,7 +157,7 @@ test('client update changes only profile fields and safely replaces its phone in
     rua: 'Rua nova',
     complemento: 'Fundos',
     cidade: 'Guarujá',
-    telefone: '11988887777',
+    telefone: '(11) 98888-7777',
     permiteVendasAPrazo: false,
   });
 
@@ -179,18 +167,8 @@ test('client update changes only profile fields and safely replaces its phone in
   assert.equal(client.data().permiteVendasAPrazo, true);
   assert.equal(client.data().financeiro.saldoPendente, 50);
   assert.equal(client.data().ultimasEntregas.length, 0);
-  assert.equal(
-    (await db.collection('telefone_indices')
-      .doc(phoneIndexId('11988887777'))
-      .get()).data().clienteId,
-    'client-1',
-  );
-  assert.equal(
-    (await db.collection('telefone_indices')
-      .doc(phoneIndexId('11999999999'))
-      .get()).exists,
-    false,
-  );
+  assert.equal(client.data().telefone, '(11) 98888-7777');
+  assert.equal((await db.collection('telefone_indices').get()).size, 0);
 });
 
 test('delivery creation recalculates pending balance and stores proof as binary', async () => {

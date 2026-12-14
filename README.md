@@ -12,21 +12,25 @@ listings are available only to admins. Function authorization uses the
 Create and update admin profiles through a trusted administrative process, not
 from the app.
 
-Before deploying, populate the private phone index for existing clients:
+Client phone numbers are ordinary fields and may be shared by multiple
+clients. The app and Cloud Functions validate Brazilian numbers with DDD
+(10 or 11 digits), optionally prefixed by `+55`.
+
+The old private phone index is no longer used. To inspect and optionally
+delete its existing documents:
 
 ```powershell
 $env:GOOGLE_APPLICATION_CREDENTIALS = 'C:\secure\service-account.json'
 $env:GCLOUD_PROJECT = 'distribuim-80438'
 Set-Location functions
 npm install
-npm run migrate:phone-index
-npm run migrate:phone-index -- --apply
+npm run cleanup:phone-index
+npm run cleanup:phone-index -- --apply
 ```
 
-The migration is a dry run unless `--apply` is passed. It reports invalid
-phones and normalized duplicates and writes nothing when it finds conflicts.
-Resolve those records first, then rerun it. Keep the service-account file
-outside the repository and never commit it.
+The cleanup command is a dry run unless `--apply` is passed. It deletes only
+documents in `telefone_indices`, never client records. Keep the service-account
+file outside the repository and never commit it.
 
 Run the Firestore Rules and backend tests from `functions/` with
 `npm test` (requires the Firebase CLI emulator and a supported Java runtime).

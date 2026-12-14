@@ -4,25 +4,21 @@ import {
 } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 
-import { normalizePhone, phoneIndexId } from './phone_index.js';
+import { telefoneValido } from './phone_validation.js';
 import {
   asPayload,
-  type Payload,
   stringField,
   usuarioAutenticado,
 } from './shared.js';
 
 const CLIENTES = 'clientes';
 const MOTORISTAS = 'motoristas';
-const INDICES_TELEFONE = 'telefone_indices';
 
-function phoneHash(phone: string): string {
-  try {
-    return phoneIndexId(normalizePhone(phone));
-  } catch {
+function validarTelefone(telefone: string): void {
+  if (!telefoneValido(telefone)) {
     throw new HttpsError(
       'invalid-argument',
-      'O telefone deve conter ao menos um dígito.',
+      'Informe um telefone válido com DDD (10 ou 11 dígitos, com +55 opcional).',
     );
   }
 }
@@ -62,7 +58,7 @@ export async function registrarCliente(
   const complemento = stringField(payload, 'complemento', false);
   const cidade = stringField(payload, 'cidade');
   const telefone = stringField(payload, 'telefone');
-  const indexId = phoneHash(telefone);
+  validarTelefone(telefone);
   const idResponsavel = stringField(payload, 'idMotoristaResp');
   const permiteVendasAPrazo = payload.permiteVendasAPrazo;
   if (permiteVendasAPrazo != null && typeof permiteVendasAPrazo !== 'boolean') {
@@ -70,7 +66,6 @@ export async function registrarCliente(
   }
 
   const clienteRef = db.collection(CLIENTES).doc();
-  const indexRef = db.collection(INDICES_TELEFONE).doc(indexId);
   await db.runTransaction(async (transaction) => {
     const usuario = await usuarioAutenticado(db, transaction, email);
     const responsavel = await responsavelCliente(
@@ -79,13 +74,6 @@ export async function registrarCliente(
       usuario,
       idResponsavel,
     );
-    const index = await transaction.get(indexRef);
-    if (index.exists) {
-      throw new HttpsError(
-        'already-exists',
-        `Já existe um cliente cadastrado com o telefone ${telefone}.`,
-      );
-    }
 
     transaction.create(clienteRef, {
       id: clienteRef.id,
@@ -101,7 +89,6 @@ export async function registrarCliente(
       },
       ultimasEntregas: [],
     });
-    transaction.create(indexRef, { clienteId: clienteRef.id });
   });
 }
 
@@ -117,9 +104,7 @@ export async function atualizarCliente(
   const complemento = stringField(payload, 'complemento', false);
   const cidade = stringField(payload, 'cidade');
   const telefone = stringField(payload, 'telefone');
-  const newIndexRef = db
-    .collection(INDICES_TELEFONE)
-    .doc(phoneHash(telefone));
+  validarTelefone(telefone);
   const clienteRef = db.collection(CLIENTES).doc(id);
 
   await db.runTransaction(async (transaction) => {
@@ -134,28 +119,6 @@ export async function atualizarCliente(
       && current.motoristaResponsavel?.id !== usuario.email
     ) {
       throw new HttpsError('permission-denied', 'Acesso não autorizado.');
-    }
-
-    const oldPhone = typeof current.telefone === 'string'
-      ? current.telefone
-      : '';
-    const oldIndexRef = oldPhone
-      ? db.collection(INDICES_TELEFONE).doc(phoneHash(oldPhone))
-      : undefined;
-    const [newIndex, oldIndex] = await Promise.all([
-      transaction.get(newIndexRef),
-      oldIndexRef && oldIndexRef.path !== newIndexRef.path
-        ? transaction.get(oldIndexRef)
-        : Promise.resolve(undefined),
-    ]);
-    if (
-      newIndex.exists
-      && newIndex.data()?.clienteId !== id
-    ) {
-      throw new HttpsError(
-        'already-exists',
-        `Já existe um cliente cadastrado com o telefone ${telefone}.`,
-      );
     }
 
     let responsavel = current.motoristaResponsavel;
@@ -177,17 +140,6 @@ export async function atualizarCliente(
       'endereco.cidade': cidade,
       ...(responsavel ? { motoristaResponsavel: responsavel } : {}),
     });
-    if (!newIndex.exists) {
-      transaction.create(newIndexRef, { clienteId: id });
-    }
-    if (
-      oldIndexRef
-      && oldIndexRef.path !== newIndexRef.path
-      && oldIndex?.exists
-      && oldIndex.data()?.clienteId === id
-    ) {
-      transaction.delete(oldIndexRef);
-    }
   });
 }
 
@@ -212,7 +164,6 @@ export async function excluirCliente(
     if (!cliente.exists) {
       throw new HttpsError('not-found', 'Cliente não encontrado.');
     }
-    const dados = cliente.data()!;
     const [entregas, pagamentos] = await Promise.all([
       transaction.get(
         db.collection('entregas').where('cliente.id', '==', id).limit(1),
@@ -228,48 +179,6 @@ export async function excluirCliente(
       );
     }
 
-    const phone = typeof dados.telefone === 'string' ? dados.telefone : '';
-    if (phone) {
-      const indexRef = db
-        .collection(INDICES_TELEFONE)
-        .doc(phoneHash(phone));
-      const index = await transaction.get(indexRef);
-      if (index.exists && index.data()?.clienteId === id) {
-        transaction.delete(indexRef);
-      }
-    }
     transaction.delete(clienteRef);
-  });
-}
-
-export async function buscarClientePorTelefone(
-  db: Firestore,
-  email: string,
-  value: unknown,
-): Promise<Record<string, unknown> | null> {
-  const payload: Payload = asPayload(value);
-  const telefone = stringField(payload, 'telefone');
-  const indexRef = db
-    .collection(INDICES_TELEFONE)
-    .doc(phoneHash(telefone));
-
-  return db.runTransaction(async (transaction) => {
-    const usuario = await usuarioAutenticado(db, transaction, email);
-    const index = await transaction.get(indexRef);
-    const clienteId = index.data()?.clienteId;
-    if (!index.exists || typeof clienteId !== 'string') return null;
-
-    const cliente = await transaction.get(
-      db.collection(CLIENTES).doc(clienteId),
-    );
-    if (!cliente.exists) return null;
-    const data = cliente.data()!;
-    if (
-      !usuario.isAdmin
-      && data.motoristaResponsavel?.id !== usuario.email
-    ) {
-      return null;
-    }
-    return { ...data, id: cliente.id };
   });
 }

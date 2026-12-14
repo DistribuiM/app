@@ -110,18 +110,4 @@ class ClientRemoteDataSource {
       return null;
     }
   }
-
-  Future<Map<String, dynamic>?> buscarClientePorTelefone(
-    String telefone,
-  ) async {
-    final result = await _functions
-        .httpsCallable('buscarClientePorTelefone')
-        .call<dynamic>({'telefone': telefone});
-    final data = result.data;
-    if (data == null) return null;
-    if (data is! Map) {
-      throw const FormatException('Resposta inválida ao buscar o cliente.');
-    }
-    return Map<String, dynamic>.from(data);
-  }
 }
