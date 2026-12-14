@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../../../core/error/failures.dart';
 import '../../domain/entities/cliente.dart';
 
 class ClientRemoteDataSource {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   Future<void> registrarCliente({
     required String nome,
@@ -17,41 +18,16 @@ class ClientRemoteDataSource {
     required String nomeMotoristaResp,
     bool permiteVendasAPrazo = true,
   }) async {
-    // Telefone é único, se já ta registrado, não cria outro
-    final query = await _db
-        .collection('clientes')
-        .where('telefone', isEqualTo: telefone)
-        .limit(1)
-        .get();
-
-    if (query.docs.isNotEmpty) {
-      throw ValidationFailure(
-        'Já existe um cliente cadastrado com o telefone $telefone.',
-      );
-    }
-
-    final docRef = _db.collection('clientes').doc();
-
-    // Se não existe, cria o documento normalmente
-    await docRef.set({
-      "id": docRef.id,
-      "nome": nome,
-      "endereco": {"rua": rua, "complemento": complemento, "cidade": cidade},
-      "telefone": telefone,
-      "motoristaResponsavel": {
-        "id": idMotoristaResp,
-        "nome": nomeMotoristaResp,
-      },
-      "permiteVendasAPrazo": permiteVendasAPrazo,
-      "financeiro": {
-        "saldoPendente": 0.0,
-        "totalComprado": 0.0,
-        "ultimaEntrega": "", // Fica vazio até a primeira compra
-      },
-      "ultimasEntregas": [], // Array de histórico
+    await _functions.httpsCallable('registrarCliente').call({
+      'nome': nome,
+      'rua': rua,
+      'complemento': complemento,
+      'cidade': cidade,
+      'telefone': telefone,
+      'idMotoristaResp': idMotoristaResp,
+      'nomeMotoristaResp': nomeMotoristaResp,
+      'permiteVendasAPrazo': permiteVendasAPrazo,
     });
-
-    debugPrint("SUCESSO: Cliente $nome salvo no banco de dados!");
   }
 
   Future<void> atualizarCliente({
@@ -65,32 +41,20 @@ class ClientRemoteDataSource {
     String? nomeMotoristaResp,
     bool permiteVendasAPrazo = true,
   }) async {
-    final query = await _db
-        .collection('clientes')
-        .where('telefone', isEqualTo: telefone)
-        .limit(2)
-        .get();
-
-    if (query.docs.any((doc) => doc.id != id)) {
-      throw ValidationFailure(
-        'Já existe um cliente cadastrado com o telefone $telefone.',
-      );
-    }
-
     final dados = <String, dynamic>{
+      'id': id,
       'nome': nome,
       'telefone': telefone,
-      'endereco.rua': rua,
-      'endereco.complemento': complemento,
-      'endereco.cidade': cidade,
+      'rua': rua,
+      'complemento': complemento,
+      'cidade': cidade,
       'permiteVendasAPrazo': permiteVendasAPrazo,
     };
     if (idMotoristaResp != null && nomeMotoristaResp != null) {
-      dados['motoristaResponsavel.id'] = idMotoristaResp;
-      dados['motoristaResponsavel.nome'] = nomeMotoristaResp;
+      dados['idMotoristaResp'] = idMotoristaResp;
     }
 
-    await _db.collection('clientes').doc(id).update(dados);
+    await _functions.httpsCallable('atualizarCliente').call(dados);
   }
 
   // Retorna a lista com todos os clientes
@@ -127,30 +91,7 @@ class ClientRemoteDataSource {
   }
 
   Future<void> excluirCliente(String id) async {
-    final clienteRef = _db.collection('clientes').doc(id);
-    final clienteDoc = await clienteRef.get();
-    if (!clienteDoc.exists) {
-      throw const ValidationFailure('Cliente não encontrado.');
-    }
-
-    final entregas = await _db
-        .collection('entregas')
-        .where('cliente.id', isEqualTo: id)
-        .limit(1)
-        .get();
-    final pagamentos = await _db
-        .collection('pagamentos')
-        .where('cliente.id', isEqualTo: id)
-        .limit(1)
-        .get();
-
-    if (entregas.docs.isNotEmpty || pagamentos.docs.isNotEmpty) {
-      throw const ValidationFailure(
-        'Não é possível excluir um cliente com entregas ou pagamentos registrados.',
-      );
-    }
-
-    await clienteRef.delete();
+    await _functions.httpsCallable('excluirCliente').call({'id': id});
   }
 
   // Procura por id
@@ -173,16 +114,14 @@ class ClientRemoteDataSource {
   Future<Map<String, dynamic>?> buscarClientePorTelefone(
     String telefone,
   ) async {
-    final query = await _db
-        .collection('clientes')
-        .where('telefone', isEqualTo: telefone)
-        .limit(1)
-        .get();
-
-    if (query.docs.isNotEmpty) {
-      return query.docs.first.data();
+    final result = await _functions
+        .httpsCallable('buscarClientePorTelefone')
+        .call<dynamic>({'telefone': telefone});
+    final data = result.data;
+    if (data == null) return null;
+    if (data is! Map) {
+      throw const FormatException('Resposta inválida ao buscar o cliente.');
     }
-
-    return null;
+    return Map<String, dynamic>.from(data);
   }
 }

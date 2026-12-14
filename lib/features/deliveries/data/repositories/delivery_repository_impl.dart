@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/error/firebase_callable_failure.dart';
 import '../../domain/entities/entrega.dart';
 import '../../domain/repositories/delivery_repository.dart';
 import '../datasources/delivery_remote_data_source.dart';
@@ -82,9 +83,10 @@ class DeliveryRepositoryImpl implements DeliveryRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao registrar entrega: $e');
-      throw ServerFailure(
-        'Não foi possível registrar a entrega. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage:
+            'Não foi possível registrar a entrega. Tente novamente.',
       );
     }
   }
@@ -120,9 +122,10 @@ class DeliveryRepositoryImpl implements DeliveryRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao atualizar entrega: $e');
-      throw ServerFailure(
-        'Não foi possível atualizar a entrega. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage:
+            'Não foi possível atualizar a entrega. Tente novamente.',
       );
     }
   }
@@ -134,9 +137,9 @@ class DeliveryRepositoryImpl implements DeliveryRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao excluir entrega: $e');
-      throw ServerFailure(
-        'Não foi possível excluir a entrega. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage: 'Não foi possível excluir a entrega. Tente novamente.',
       );
     }
   }

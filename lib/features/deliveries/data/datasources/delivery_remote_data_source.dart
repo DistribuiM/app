@@ -1,12 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
-import '../../../../core/error/failures.dart';
 import '../../domain/entities/entrega.dart';
 
 class DeliveryRemoteDataSource {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
   Future<void> registrarEntrega({
     required String dataEntrega,
@@ -25,43 +26,24 @@ class DeliveryRemoteDataSource {
     required String observacao,
     Uint8List? comprovanteBytes,
   }) async {
-    // doc() vazio faz com que o Firebase crie um id único
-    final docRef = _db.collection('entregas').doc();
-
-    final batch = _db.batch();
-    batch.set(docRef, {
-      "id": docRef.id,
-      "dataEntrega": dataEntrega,
-      "motorista": {"id": idMotorista, "nome": nomeMotorista},
-      "cliente": {
-        "id": idCliente,
-        "nome": nomeCliente,
-        "cidade": cidadeCliente,
-      },
-      "quantidadeSacos": quantidadeSacos,
-      "financeiro": {
-        "precoUnitario": precoUnitario,
-        "valorTotal": quantidadeSacos * precoUnitario, // Já faz o cálculo
-        "valorPago": valorPago,
-        "valorPendente": valorPendente,
-      },
-      "formaPagamento": formaPagamento,
-      "status": {"pago": pago, "entregue": entregue},
-      "observacao": observacao,
-      "temComprovante": comprovanteBytes != null,
+    await _functions.httpsCallable('registrarEntrega').call({
+      'dataEntrega': dataEntrega,
+      'idMotorista': idMotorista,
+      'nomeMotorista': nomeMotorista,
+      'idCliente': idCliente,
+      'nomeCliente': nomeCliente,
+      'cidadeCliente': cidadeCliente,
+      'quantidadeSacos': quantidadeSacos,
+      'precoUnitario': precoUnitario,
+      'valorPago': valorPago,
+      'valorPendente': valorPendente,
+      'formaPagamento': formaPagamento,
+      'pago': pago,
+      'entregue': entregue,
+      'observacao': observacao,
+      if (comprovanteBytes != null)
+        'comprovanteBase64': base64Encode(comprovanteBytes),
     });
-    if (comprovanteBytes != null) {
-      batch.set(_db.collection('comprovantes').doc(docRef.id), {
-        "imagem": base64Encode(comprovanteBytes),
-        "criadoEm": FieldValue.serverTimestamp(),
-      });
-    }
-    batch.update(_db.collection('clientes').doc(idCliente), {
-      'financeiro.saldoPendente': FieldValue.increment(valorPendente),
-    });
-    await batch.commit();
-
-    debugPrint("SUCESSO: Nova entrega registrada perfeitamente!");
   }
 
   Future<void> atualizarEntrega({
@@ -77,87 +59,23 @@ class DeliveryRemoteDataSource {
     required bool pago,
     required String observacao,
   }) async {
-    final entregaRef = _db.collection('entregas').doc(id);
-    await _db.runTransaction<void>((transaction) async {
-      final entregaDoc = await transaction.get(entregaRef);
-      if (!entregaDoc.exists) {
-        throw const ValidationFailure(
-          'Esta entrega não foi encontrada. Ela pode ter sido removida.',
-        );
-      }
-
-      final dados = entregaDoc.data()!;
-      final cliente = dados['cliente'] as Map<String, dynamic>? ?? {};
-      final financeiro = dados['financeiro'] as Map<String, dynamic>? ?? {};
-      final idCliente = cliente['id'] as String;
-      final valorPendenteAntigo =
-          (financeiro['valorPendente'] as num?)?.toDouble() ?? 0.0;
-      final diferenca = valorPendente - valorPendenteAntigo;
-
-      transaction.update(entregaRef, {
-        'dataEntrega': dataEntrega,
-        'motorista.id': idMotorista,
-        'motorista.nome': nomeMotorista,
-        'quantidadeSacos': quantidadeSacos,
-        'financeiro.precoUnitario': precoUnitario,
-        'financeiro.valorTotal': quantidadeSacos * precoUnitario,
-        'financeiro.valorPago': valorPago,
-        'financeiro.valorPendente': valorPendente,
-        'formaPagamento': formaPagamento,
-        'status.pago': pago,
-        'observacao': observacao,
-      });
-      if (diferenca != 0) {
-        transaction.update(_db.collection('clientes').doc(idCliente), {
-          'financeiro.saldoPendente': FieldValue.increment(diferenca),
-        });
-      }
+    await _functions.httpsCallable('atualizarEntrega').call({
+      'id': id,
+      'dataEntrega': dataEntrega,
+      'idMotorista': idMotorista,
+      'nomeMotorista': nomeMotorista,
+      'quantidadeSacos': quantidadeSacos,
+      'precoUnitario': precoUnitario,
+      'valorPago': valorPago,
+      'valorPendente': valorPendente,
+      'formaPagamento': formaPagamento,
+      'pago': pago,
+      'observacao': observacao,
     });
-
-    debugPrint('SUCESSO: Entrega atualizada perfeitamente!');
   }
 
   Future<void> excluirEntrega(String id) async {
-    final entregaRef = _db.collection('entregas').doc(id);
-    final comprovanteRef = _db.collection('comprovantes').doc(id);
-
-    await _db.runTransaction<void>((transaction) async {
-      final entregaDoc = await transaction.get(entregaRef);
-      if (!entregaDoc.exists) {
-        throw const ValidationFailure('Entrega não encontrada.');
-      }
-
-      final dados = entregaDoc.data()!;
-      final cliente = dados['cliente'];
-      final financeiro = dados['financeiro'];
-      if (cliente is! Map ||
-          cliente['id'] is! String ||
-          financeiro is! Map ||
-          financeiro['valorPendente'] is! num) {
-        throw const ValidationFailure(
-          'Não foi possível excluir a entrega porque seus dados financeiros estão inválidos.',
-        );
-      }
-
-      final clienteRef = _db
-          .collection('clientes')
-          .doc(cliente['id'] as String);
-      final clienteDoc = await transaction.get(clienteRef);
-      if (!clienteDoc.exists) {
-        throw const ValidationFailure(
-          'Não foi possível excluir a entrega porque o cliente não foi encontrado.',
-        );
-      }
-
-      final valorPendente = (financeiro['valorPendente'] as num).toDouble();
-      transaction.update(clienteRef, {
-        'financeiro.saldoPendente': FieldValue.increment(-valorPendente),
-      });
-      transaction.delete(entregaRef);
-      transaction.delete(comprovanteRef);
-    });
-
-    debugPrint('SUCESSO: Entrega excluída perfeitamente!');
+    await _functions.httpsCallable('excluirEntrega').call({'id': id});
   }
 
   // Ouve todas as entregas em tempo real
@@ -215,6 +133,10 @@ class DeliveryRemoteDataSource {
   Future<Uint8List?> buscarComprovante(String idEntrega) async {
     final doc = await _db.collection('comprovantes').doc(idEntrega).get();
     if (!doc.exists) return null;
-    return base64Decode(doc.data()!['imagem'] as String);
+    final imagem = doc.data()!['imagem'];
+    if (imagem is Blob) return imagem.bytes;
+    if (imagem is Uint8List) return imagem;
+    if (imagem is String) return base64Decode(imagem);
+    throw const FormatException('O comprovante salvo tem um formato inválido.');
   }
 }

@@ -1,0 +1,93 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string;
+    }
+
+    function email() {
+      return request.auth.token.email;
+    }
+
+    function profilePath(userEmail) {
+      return /databases/$(database)/documents/motoristas/$(userEmail);
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(profilePath(email()));
+    }
+
+    function isAdmin() {
+      return hasProfile()
+        && get(profilePath(email())).data.get('cargo', 'motorista') == 'admin';
+    }
+
+    function isMotorista() {
+      return hasProfile()
+        && get(profilePath(email())).data.get('cargo', 'motorista') != 'admin';
+    }
+
+    function clientPath(clientId) {
+      return /databases/$(database)/documents/clientes/$(clientId);
+    }
+
+    function isResponsibleFor(clientId) {
+      return clientId is string
+        && exists(clientPath(clientId))
+        && get(clientPath(clientId)).data.motoristaResponsavel.id == email();
+    }
+
+    function canReadDeliveryOrPayment(data) {
+      return isAdmin()
+        || (isMotorista()
+          && (data.motorista.id == email()
+            || isResponsibleFor(data.cliente.id)));
+    }
+
+    match /motoristas/{userEmail} {
+      allow get: if isAdmin() || (signedIn() && userEmail == email());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /clientes/{clientId} {
+      allow get, list: if isAdmin()
+        || (isMotorista()
+          && resource.data.motoristaResponsavel.id == email());
+      allow create, update, delete: if false;
+    }
+
+    match /entregas/{deliveryId} {
+      allow get, list: if canReadDeliveryOrPayment(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    match /pagamentos/{paymentId} {
+      allow get, list: if canReadDeliveryOrPayment(resource.data);
+      allow create, update, delete: if false;
+    }
+
+    match /comprovantes/{deliveryId} {
+      allow get: if isAdmin()
+        || (isMotorista()
+          && exists(/databases/$(database)/documents/entregas/$(deliveryId))
+          && (get(/databases/$(database)/documents/entregas/$(deliveryId))
+                .data.motorista.id == email()
+            || isResponsibleFor(
+              get(/databases/$(database)/documents/entregas/$(deliveryId))
+                .data.cliente.id
+            )));
+      allow list, create, update, delete: if false;
+    }
+
+    match /telefone_indices/{indexId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

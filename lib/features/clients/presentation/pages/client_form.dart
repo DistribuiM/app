@@ -308,21 +308,11 @@ class _MotoristaResponsavelFieldState
           if (idResponsavelAtual == null) {
             return;
           }
-          for (final motorista in state.motoristas) {
-            if (motorista.id == idResponsavelAtual) {
-              final nomeContagens = <String, int>{};
-              for (final item in state.motoristas) {
-                nomeContagens.update(
-                  item.nome,
-                  (contagem) => contagem + 1,
-                  ifAbsent: () => 1,
-                );
-              }
-              final rotulo = nomeContagens[motorista.nome]! > 1
-                  ? '${motorista.nome} (${motorista.email})'
-                  : motorista.nome;
-              setState(() => _initialSelection = rotulo);
-              widget.onChanged(motorista);
+          final usuariosPorRotulo = _motoristasPorRotulo(state.motoristas);
+          for (final entry in usuariosPorRotulo.entries) {
+            if (entry.value.id == idResponsavelAtual) {
+              setState(() => _initialSelection = entry.key);
+              widget.onChanged(entry.value);
               return;
             }
           }
@@ -356,22 +346,7 @@ class _MotoristaResponsavelFieldState
             return const SizedBox.shrink();
           }
 
-          final nomeContagens = <String, int>{};
-          for (final motorista in state.motoristas) {
-            nomeContagens.update(
-              motorista.nome,
-              (contagem) => contagem + 1,
-              ifAbsent: () => 1,
-            );
-          }
-
-          final usuariosPorRotulo = <String, Usuario>{};
-          for (final motorista in state.motoristas) {
-            final rotulo = nomeContagens[motorista.nome]! > 1
-                ? '${motorista.nome} (${motorista.email})'
-                : motorista.nome;
-            usuariosPorRotulo[rotulo] = motorista;
-          }
+          final usuariosPorRotulo = _motoristasPorRotulo(state.motoristas);
 
           return Dropdown(
             options: usuariosPorRotulo.keys.toList(),
@@ -384,4 +359,28 @@ class _MotoristaResponsavelFieldState
       ),
     );
   }
+}
+
+Map<String, Usuario> _motoristasPorRotulo(List<Usuario> motoristas) {
+  final nomeContagens = <String, int>{};
+  for (final motorista in motoristas) {
+    nomeContagens.update(
+      motorista.nome,
+      (contagem) => contagem + 1,
+      ifAbsent: () => 1,
+    );
+  }
+
+  final usuariosPorRotulo = <String, Usuario>{};
+  for (final motorista in motoristas) {
+    final email = motorista.email.isNotEmpty ? motorista.email : motorista.id;
+    var rotulo = nomeContagens[motorista.nome]! > 1
+        ? '${motorista.nome} ($email)'
+        : motorista.nome;
+    if (usuariosPorRotulo.containsKey(rotulo)) {
+      rotulo = '$rotulo #${motorista.id}';
+    }
+    usuariosPorRotulo[rotulo] = motorista;
+  }
+  return usuariosPorRotulo;
 }

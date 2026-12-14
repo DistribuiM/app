@@ -101,8 +101,10 @@ existindo para o DeliveryFormCubit.
   dropdown com ele mesmo pré-selecionado mais os motoristas (não outros
   admins) e todos os clientes.
 - Segurança: esconder dados na tela ou filtrar na query não é controle de
-  acesso. A proteção real são as Firestore Security Rules (melhoria
-  futura); não trate o filtro do app como proteção.
+  acesso. As Firestore Security Rules em `firestore.rules` limitam as leituras
+  por cargo e vínculo. Escritas de clientes, entregas e pagamentos passam por
+  Cloud Functions autenticadas; elas validam o cargo e preservam a integridade
+  do saldo. Nunca trate o filtro do app como proteção.
 - Editar cliente: admin e motorista editam. O ClientForm é reaproveitado
   (parâmetro opcional `cliente`: sem ele é cadastro, com ele é edição) e a
   rota é /clients/:id/edit com o Cliente em extra. A atualização usa

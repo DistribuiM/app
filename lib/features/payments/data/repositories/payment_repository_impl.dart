@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/error/firebase_callable_failure.dart';
 import '../../domain/entities/pagamento.dart';
 import '../../domain/repositories/payment_repository.dart';
 import '../datasources/payment_remote_data_source.dart';
@@ -88,9 +89,10 @@ class PaymentRepositoryImpl implements PaymentRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao registrar pagamento: $e');
-      throw ServerFailure(
-        'Não foi possível registrar o pagamento. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage:
+            'Não foi possível registrar o pagamento. Tente novamente.',
       );
     }
   }
@@ -121,9 +123,10 @@ class PaymentRepositoryImpl implements PaymentRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao atualizar pagamento: $e');
-      throw ServerFailure(
-        'Não foi possível atualizar o pagamento. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage:
+            'Não foi possível atualizar o pagamento. Tente novamente.',
       );
     }
   }
@@ -135,9 +138,10 @@ class PaymentRepositoryImpl implements PaymentRepository {
     } on Failure {
       rethrow;
     } catch (e) {
-      debugPrint('Erro ao excluir pagamento: $e');
-      throw ServerFailure(
-        'Não foi possível excluir o pagamento. Tente novamente.',
+      throw firebaseCallableFailure(
+        e,
+        fallbackMessage:
+            'Não foi possível excluir o pagamento. Tente novamente.',
       );
     }
   }
