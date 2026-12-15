@@ -231,15 +231,27 @@ class _ClientePageState extends State<ClientePage> {
                   ),
                 ],
               ),
-              if (!cliente.permiteVendasAPrazo)
-                const Text(
-                  "Proibido vendas a prazo para esse cliente",
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red,
+              const SizedBox(height: 20),
+              const _Label(text: "Vendas a prazo"),
+              Row(
+                children: [
+                  Icon(
+                    cliente.permiteVendasAPrazo
+                        ? Icons.check_circle
+                        : Icons.cancel,
+                    color: cliente.permiteVendasAPrazo
+                        ? Colors.green
+                        : Colors.red,
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    cliente.permiteVendasAPrazo
+                        ? 'Permitidas'
+                        : 'Não permitidas',
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                ],
+              ),
               const SizedBox(height: 20),
 
               // Endereço

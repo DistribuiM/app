@@ -9,6 +9,7 @@ import 'package:app_distribuim/features/clients/presentation/cubit/client_delete
 import 'package:app_distribuim/features/clients/presentation/pages/client_details.dart';
 import 'package:app_distribuim/features/deliveries/presentation/cubit/client_deliveries_cubit.dart';
 import 'package:app_distribuim/features/deliveries/presentation/cubit/delivery_list_state.dart';
+import 'package:app_distribuim/features/deliveries/domain/entities/entrega.dart';
 import 'package:app_distribuim/features/payments/domain/entities/pagamento.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +55,8 @@ void main() {
   Future<void> renderPage(
     WidgetTester tester, {
     required CargoUsuario cargo,
+    Cliente? clienteExibido,
+    List<Entrega> entregas = const [],
     List<Pagamento> pagamentos = const [],
   }) async {
     final sessionCubit = MockSessionCubit();
@@ -78,14 +81,19 @@ void main() {
     whenListen(
       deliveriesCubit,
       const Stream<DeliveryListState>.empty(),
-      initialState: DeliveryListLoaded([], pagamentos: pagamentos),
+      initialState: DeliveryListLoaded(
+        entregas,
+        pagamentos: pagamentos,
+      ),
     );
     getIt.registerFactory<ClientDeliveriesCubit>(() => deliveriesCubit);
 
     await tester.pumpWidget(
       BlocProvider<SessionCubit>.value(
         value: sessionCubit,
-        child: MaterialApp(home: ClientePage(cliente: cliente)),
+        child: MaterialApp(
+          home: ClientePage(cliente: clienteExibido ?? cliente),
+        ),
       ),
     );
   }
@@ -115,6 +123,40 @@ void main() {
     expect(find.byTooltip('Sair'), findsOneWidget);
   });
 
+  testWidgets('mostra vendas a prazo permitidas com título e ícone', (
+    tester,
+  ) async {
+    await renderPage(tester, cargo: CargoUsuario.motorista);
+
+    expect(find.text('Vendas a prazo'), findsOneWidget);
+    expect(find.text('Permitidas'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+  });
+
+  testWidgets('mostra vendas a prazo proibidas com título e ícone', (
+    tester,
+  ) async {
+    final clienteSemPrazo = Cliente(
+      id: cliente.id,
+      nome: cliente.nome,
+      telefone: cliente.telefone,
+      endereco: cliente.endereco,
+      saldoPendente: cliente.saldoPendente,
+      idMotoristaResp: cliente.idMotoristaResp,
+      nomeMotoristaResp: cliente.nomeMotoristaResp,
+      permiteVendasAPrazo: false,
+    );
+    await renderPage(
+      tester,
+      cargo: CargoUsuario.motorista,
+      clienteExibido: clienteSemPrazo,
+    );
+
+    expect(find.text('Vendas a prazo'), findsOneWidget);
+    expect(find.text('Não permitidas'), findsOneWidget);
+    expect(find.byIcon(Icons.cancel), findsOneWidget);
+  });
+
   testWidgets('exibe pagamentos avulsos do cliente na tabela de Entregas', (
     tester,
   ) async {
@@ -140,5 +182,39 @@ void main() {
     expect(find.text(pagamento.data), findsOneWidget);
     expect(find.text('R\$35.00'), findsOneWidget);
     expect(find.text('Dinheiro'), findsOneWidget);
+  });
+
+  testWidgets('exibe valor pago zero com a cor padrão do texto', (
+    tester,
+  ) async {
+    final entregaSemPagamento = Entrega(
+      id: 'entrega-1',
+      dataEntrega: '24/11/2026',
+      idMotorista: 'motorista-1',
+      nomeMotorista: 'Motorista',
+      idCliente: cliente.id,
+      nomeCliente: cliente.nome,
+      cidadeCliente: cliente.endereco.cidade,
+      quantidadeSacos: 3,
+      precoUnitario: 90,
+      valorPago: 0,
+      valorPendente: 270,
+      formaPagamento: 'Nenhum',
+      pago: false,
+      entregue: true,
+      observacao: '',
+    );
+    await renderPage(
+      tester,
+      cargo: CargoUsuario.motorista,
+      entregas: [entregaSemPagamento],
+    );
+
+    expect(
+      tester
+          .widgetList<Text>(find.text('R\$0.00'))
+          .any((text) => text.style?.color == null),
+      isTrue,
+    );
   });
 }

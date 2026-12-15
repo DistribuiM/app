@@ -213,6 +213,9 @@ class _ClientDeliveriesSectionState extends State<ClientDeliveriesSection> {
                         final corPagamento = entrega == null || entrega.pago
                             ? Colors.green[700]
                             : Colors.red[700];
+                        final corValorPago = valorPago == 0
+                            ? null
+                            : corPagamento;
 
                         return DataRow(
                           selected: selecionado,
@@ -239,7 +242,7 @@ class _ClientDeliveriesSectionState extends State<ClientDeliveriesSection> {
                             DataCell(
                               Text(
                                 "R\$${valorPago.toStringAsFixed(2)}",
-                                style: TextStyle(color: corPagamento),
+                                style: TextStyle(color: corValorPago),
                               ),
                             ),
                             DataCell(Text(formaPagamento)),

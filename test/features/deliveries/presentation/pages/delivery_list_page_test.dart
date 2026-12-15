@@ -147,8 +147,8 @@ void main() {
       cidadeCliente: 'Santos',
       quantidadeSacos: 2,
       precoUnitario: 80,
-      valorPago: 100,
-      valorPendente: 60,
+      valorPago: 0,
+      valorPendente: 160,
       formaPagamento: 'Pix',
       pago: false,
       entregue: true,
@@ -191,6 +191,7 @@ void main() {
     expect(find.text('Entrega'), findsOneWidget);
     expect(find.text('Pagamento'), findsNWidgets(2));
     expect(find.text('R\$35.00'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('R\$0.00')).style?.color, isNull);
     expect(find.text('—'), findsOneWidget);
   });
 
