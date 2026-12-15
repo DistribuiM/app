@@ -173,6 +173,50 @@ void main() {
   );
 
   blocTest<DeliveryListCubit, DeliveryListState>(
+    'restaura filtros iniciais quando a lista é recriada',
+    build: () {
+      when(
+        () => deliveryRepository.ouvirEntregas(idMotorista: null),
+      ).thenAnswer((_) => controller.stream);
+      when(
+        () => paymentRepository.ouvirPagamentos(idMotorista: null),
+      ).thenAnswer((_) => paymentController.stream);
+      return DeliveryListCubit(
+        deliveryRepository,
+        clientRepository,
+        paymentRepository,
+      );
+    },
+    act: (cubit) async {
+      cubit.ouvirEntregas(
+        admin,
+        filtrosIniciais: const FiltrosEntrega(
+          tipoFormulario: TipoFormularioEntrega.pagamento,
+        ),
+      );
+      controller.add([entrega]);
+      clientController.add([]);
+      paymentController.add([pagamento]);
+      await controller.close();
+      await clientController.close();
+      await paymentController.close();
+    },
+    expect: () => [
+      isA<DeliveryListLoading>(),
+      isA<DeliveryListLoaded>()
+          .having((state) => state.entregas, 'entregas', isEmpty)
+          .having((state) => state.pagamentos, 'pagamentos', [pagamento])
+          .having(
+            (state) => state.filtros,
+            'filtros',
+            const FiltrosEntrega(
+              tipoFormulario: TipoFormularioEntrega.pagamento,
+            ),
+          ),
+    ],
+  );
+
+  blocTest<DeliveryListCubit, DeliveryListState>(
     'emite erro quando o stream falha',
     build: () {
       when(

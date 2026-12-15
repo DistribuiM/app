@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/utils/contact_launcher.dart';
+import '../../../../core/widgets/filter_sheet_components.dart';
 import '../../domain/entities/cliente.dart';
 import '../../../auth/domain/entities/usuario.dart';
 import '../models/cliente_filtro.dart';
@@ -15,11 +16,13 @@ class ClientList extends StatefulWidget {
     required this.usuario,
     this.searchQuery = '',
     this.filtro = const ClienteFiltro(),
+    this.onFiltroAlterado,
   });
 
   final Usuario usuario;
   final String searchQuery;
   final ClienteFiltro filtro;
+  final ValueChanged<ClienteFiltro>? onFiltroAlterado;
 
   @override
   State<ClientList> createState() => _ClientListState();
@@ -92,151 +95,213 @@ class _ClientListState extends State<ClientList> {
     return agrupado;
   }
 
+  Widget _buildTagsFiltros(List<Cliente> clientes) {
+    final tags = <FilterTagData>[];
+    final filtro = widget.filtro;
+
+    if (filtro.cidade != null) {
+      tags.add(
+        FilterTagData(
+          label: 'Cidade: ${filtro.cidade}',
+          onDeleted: () => widget.onFiltroAlterado?.call(filtro.semCidade()),
+        ),
+      );
+    }
+    if (filtro.idMotorista != null) {
+      final nome = clientes
+          .where((cliente) => cliente.idMotoristaResp == filtro.idMotorista)
+          .map((cliente) => cliente.nomeMotoristaResp)
+          .firstWhere(
+            (nome) => nome.isNotEmpty,
+            orElse: () => filtro.idMotorista!,
+          );
+      tags.add(
+        FilterTagData(
+          label: 'Motorista: $nome',
+          onDeleted: () => widget.onFiltroAlterado?.call(filtro.semMotorista()),
+        ),
+      );
+    }
+    if (filtro.permiteVendasAPrazo != null) {
+      tags.add(
+        FilterTagData(
+          label: filtro.permiteVendasAPrazo!
+              ? 'Venda a prazo: Permite'
+              : 'Venda a prazo: Não permite',
+          onDeleted: () =>
+              widget.onFiltroAlterado?.call(filtro.semVendaPrazo()),
+        ),
+      );
+    }
+
+    return FilterTags(tags: tags);
+  }
+
   @override
   Widget build(BuildContext context) {
     final usuario = widget.usuario;
     return BlocBuilder<ClientListCubit, ClientListState>(
-        builder: (context, state) {
-          if (state is ClientListInitial || state is ClientListLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: Colors.green),
-            );
-          }
+      builder: (context, state) {
+        if (state is ClientListInitial || state is ClientListLoading) {
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.green),
+          );
+        }
 
-          if (state is ClientListError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(state.message),
-                  TextButton(
-                    onPressed: () =>
-                        context.read<ClientListCubit>().ouvirClientes(usuario),
-                    child: const Text('Tentar novamente'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          if (state is! ClientListLoaded) {
-            return const SizedBox.shrink();
-          }
-
-          if (state.clientes.isEmpty) {
-            return const Center(child: Text('Nenhum cliente cadastrado'));
-          }
-
-          final consulta = _normalizarTexto(widget.searchQuery.trim());
-          final clientes = state.clientes
-              .where(
-                (cliente) =>
-                    widget.filtro.aceita(cliente) &&
-                    (consulta.isEmpty ||
-                        _normalizarTexto(cliente.nome).contains(consulta)),
-              )
-              .toList();
-
-          if (clientes.isEmpty) {
-            return const Center(child: Text('Nenhum cliente encontrado'));
-          }
-
-          final motoristas = _agruparPorMotorista(clientes);
-
-          return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            children: motoristas.map((motorista) {
-              final expandido =
-                  _buscaAtiva || _motoristasExpandidos.contains(motorista.id);
-              return Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(8),
+        if (state is ClientListError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(state.message),
+                TextButton(
+                  onPressed: () =>
+                      context.read<ClientListCubit>().ouvirClientes(usuario),
+                  child: const Text('Tentar novamente'),
                 ),
-                child: Column(
-                  children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () {
-                          setState(() {
-                            if (expandido) {
-                              _motoristasExpandidos.remove(motorista.id);
-                            } else {
-                              _motoristasExpandidos.add(motorista.id);
-                            }
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.local_shipping,
-                                size: 19,
-                                color: Colors.green[700],
+              ],
+            ),
+          );
+        }
+
+        if (state is! ClientListLoaded) {
+          return const SizedBox.shrink();
+        }
+
+        if (state.clientes.isEmpty) {
+          return const Center(child: Text('Nenhum cliente cadastrado'));
+        }
+
+        final consulta = _normalizarTexto(widget.searchQuery.trim());
+        final clientes = state.clientes
+            .where(
+              (cliente) =>
+                  widget.filtro.aceita(cliente) &&
+                  (consulta.isEmpty ||
+                      _normalizarTexto(cliente.nome).contains(consulta)),
+            )
+            .toList();
+
+        if (clientes.isEmpty) {
+          return Column(
+            children: [
+              if (widget.filtro.quantidadeAtivos > 0)
+                _buildTagsFiltros(state.clientes),
+              const Expanded(
+                child: Center(child: Text('Nenhum cliente encontrado')),
+              ),
+            ],
+          );
+        }
+
+        final motoristas = _agruparPorMotorista(clientes);
+
+        return Column(
+          children: [
+            if (widget.filtro.quantidadeAtivos > 0)
+              _buildTagsFiltros(state.clientes),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                children: motoristas.map((motorista) {
+                  final expandido =
+                      _buscaAtiva ||
+                      _motoristasExpandidos.contains(motorista.id);
+                  return Container(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () {
+                              setState(() {
+                                if (expandido) {
+                                  _motoristasExpandidos.remove(motorista.id);
+                                } else {
+                                  _motoristasExpandidos.add(motorista.id);
+                                }
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  motorista.rotulo,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.local_shipping,
+                                    size: 19,
+                                    color: Colors.green[700],
                                   ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '${motorista.clientes.length}',
-                                  style: TextStyle(
-                                    color: Colors.green[800],
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      motorista.rotulo,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.green.shade50,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      '${motorista.clientes.length}',
+                                      style: TextStyle(
+                                        color: Colors.green[800],
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  AnimatedRotation(
+                                    turns: expandido ? 0.25 : 0,
+                                    duration: const Duration(milliseconds: 180),
+                                    child: Icon(
+                                      Icons.chevron_right,
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              AnimatedRotation(
-                                turns: expandido ? 0.25 : 0,
-                                duration: const Duration(milliseconds: 180),
-                                child: Icon(
-                                  Icons.chevron_right,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 180),
+                          alignment: Alignment.topCenter,
+                          child: expandido
+                              ? _buildClientesPorCidade(motorista.clientes)
+                              : const SizedBox(width: double.infinity),
+                        ),
+                      ],
                     ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 180),
-                      alignment: Alignment.topCenter,
-                      child: expandido
-                          ? _buildClientesPorCidade(motorista.clientes)
-                          : const SizedBox(width: double.infinity),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          );
-        },
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

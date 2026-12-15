@@ -3,7 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/date_textfield.dart';
-import '../../../../core/widgets/dropdown.dart';
+import '../../../../core/widgets/filter_dropdown.dart';
+import '../../../../core/widgets/filter_sheet_components.dart';
 import '../../../clients/domain/entities/cliente.dart';
 import '../../domain/entities/entrega.dart';
 import '../../domain/entities/filtros_entrega.dart';
@@ -118,13 +119,15 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
     for (final entry in nomesPorId.entries) {
       final nome = entry.value;
       final repetido = contagemPorNome[nome.toLowerCase()]! > 1;
-      opcoes[repetido ? '$nome (${entry.key})' : nome] = entry.key;
+      var rotulo = repetido ? '$nome (${entry.key})' : nome;
+      if (opcoes.containsKey(rotulo)) rotulo = '$rotulo #${entry.key}';
+      opcoes[rotulo] = entry.key;
     }
     return opcoes;
   }
 
   Map<String, String?> get _opcoesClientes {
-    final dadosPorId = <String, (String, String)>{};
+    final dadosPorId = <String, (String, String, String?)>{};
     for (final entrega in widget.entregas) {
       final cliente = widget.clientes[entrega.idCliente];
       dadosPorId.putIfAbsent(
@@ -132,6 +135,7 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
         () => (
           cliente?.nome ?? entrega.nomeCliente,
           cliente?.endereco.cidade ?? entrega.cidadeCliente,
+          cliente?.telefone,
         ),
       );
     }
@@ -142,6 +146,7 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
         () => (
           cliente?.nome ?? pagamento.nomeCliente,
           cliente?.endereco.cidade ?? pagamento.cidadeCliente,
+          cliente?.telefone,
         ),
       );
     }
@@ -152,10 +157,27 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
       rotulos.update(base, (quantidade) => quantidade + 1, ifAbsent: () => 1);
     }
 
+    final rotulosComTelefone = <String, String>{};
+    final contagensComTelefone = <String, int>{};
+    for (final entry in dadosPorId.entries) {
+      final dados = entry.value;
+      final base = '${dados.$1} - ${dados.$2}';
+      final rotulo = rotulos[base]! > 1 ? '$base (${dados.$3 ?? ''})' : base;
+      rotulosComTelefone[entry.key] = rotulo;
+      contagensComTelefone.update(
+        rotulo,
+        (quantidade) => quantidade + 1,
+        ifAbsent: () => 1,
+      );
+    }
+
     final opcoes = <String, String?>{'Todos': null};
     for (final entry in dadosPorId.entries) {
-      final base = '${entry.value.$1} - ${entry.value.$2}';
-      final rotulo = rotulos[base]! > 1 ? '$base #${entry.key}' : base;
+      var rotulo = rotulosComTelefone[entry.key]!;
+      if (contagensComTelefone[rotulo]! > 1) {
+        rotulo = '$rotulo #${entry.key}';
+      }
+      if (opcoes.containsKey(rotulo)) rotulo = '$rotulo #${entry.key}';
       opcoes[rotulo] = entry.key;
     }
     return opcoes;
@@ -170,13 +192,6 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
       if (valor.isNotEmpty) opcoes[valor] = valor;
     }
     return opcoes;
-  }
-
-  String? _rotuloSelecionado(Map<String, String?> opcoes, String? valor) {
-    for (final opcao in opcoes.entries) {
-      if (opcao.value == valor) return opcao.key;
-    }
-    return null;
   }
 
   bool _validarIntervalos() {
@@ -313,24 +328,7 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Filtrar entregas',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Fechar filtros',
-                    onPressed: () => context.pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+              FilterSheetHeader(title: 'Filtros', onClose: () => context.pop()),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
@@ -382,75 +380,43 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
                           ),
                         ),
                       const SizedBox(height: 16),
-                      _CampoSelecao(
-                        titulo: 'Motorista',
-                        child: Dropdown(
-                          options: motoristas.keys.toList(),
-                          hintText: 'Selecione',
-                          initialSelection: _rotuloSelecionado(
-                            motoristas,
-                            _idMotorista,
-                          ),
-                          onChanged: (rotulo) =>
-                              setState(() => _idMotorista = motoristas[rotulo]),
-                        ),
+                      FilterDropdown<String>(
+                        label: 'Motorista',
+                        options: motoristas,
+                        value: _idMotorista,
+                        onChanged: (valor) =>
+                            setState(() => _idMotorista = valor),
                       ),
                       const SizedBox(height: 12),
-                      _CampoSelecao(
-                        titulo: 'Cliente',
-                        child: Dropdown(
-                          options: clientes.keys.toList(),
-                          hintText: 'Selecione',
-                          initialSelection: _rotuloSelecionado(
-                            clientes,
-                            _idCliente,
-                          ),
-                          onChanged: (rotulo) =>
-                              setState(() => _idCliente = clientes[rotulo]),
-                        ),
+                      FilterDropdown<String>(
+                        label: 'Cliente',
+                        options: clientes,
+                        value: _idCliente,
+                        onChanged: (valor) =>
+                            setState(() => _idCliente = valor),
                       ),
                       const SizedBox(height: 12),
-                      _CampoSelecao(
-                        titulo: 'Forma de pagamento',
-                        child: Dropdown(
-                          options: formasPagamento.keys.toList(),
-                          hintText: 'Selecione',
-                          initialSelection: _rotuloSelecionado(
-                            formasPagamento,
-                            _formaPagamento,
-                          ),
-                          onChanged: (rotulo) => setState(
-                            () => _formaPagamento = formasPagamento[rotulo],
-                          ),
-                        ),
+                      FilterDropdown<String>(
+                        label: 'Forma de pagamento',
+                        options: formasPagamento,
+                        value: _formaPagamento,
+                        onChanged: (valor) =>
+                            setState(() => _formaPagamento = valor),
                       ),
                       const SizedBox(height: 12),
-                      _CampoSelecao(
-                        titulo: 'Tipo de formulário',
-                        child: Dropdown(
-                          options: tiposFormulario.keys.toList(),
-                          hintText: 'Selecione',
-                          initialSelection: _rotuloTipoSelecionado(
-                            tiposFormulario,
-                          ),
-                          onChanged: (rotulo) => setState(
-                            () => _tipoFormulario = tiposFormulario[rotulo],
-                          ),
-                        ),
+                      FilterDropdown<TipoFormularioEntrega>(
+                        label: 'Tipo de formulário',
+                        options: tiposFormulario,
+                        value: _tipoFormulario,
+                        onChanged: (valor) =>
+                            setState(() => _tipoFormulario = valor),
                       ),
                       const SizedBox(height: 12),
-                      _CampoSelecao(
-                        titulo: 'Cidade da entrega',
-                        child: Dropdown(
-                          options: cidades.keys.toList(),
-                          hintText: 'Selecione',
-                          initialSelection: _rotuloSelecionado(
-                            cidades,
-                            _cidade,
-                          ),
-                          onChanged: (rotulo) =>
-                              setState(() => _cidade = cidades[rotulo]),
-                        ),
+                      FilterDropdown<String>(
+                        label: 'Cidade da entrega',
+                        options: cidades,
+                        value: _cidade,
+                        onChanged: (valor) => setState(() => _cidade = valor),
                       ),
                       const SizedBox(height: 16),
                       _CampoIntervalo(
@@ -481,49 +447,16 @@ class _DeliveryFiltersSheetState extends State<DeliveryFiltersSheet> {
                   ),
                 ),
               ),
-              Row(
-                children: [
-                  TextButton(
-                    onPressed: _limpar,
-                    child: const Text('Limpar filtros'),
-                  ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: _aplicar,
-                    child: const Text('Aplicar'),
-                  ),
-                ],
+              FilterSheetActions(
+                clearLabel: 'Limpar',
+                applyLabel: 'Aplicar',
+                onClear: _limpar,
+                onApply: _aplicar,
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  String? _rotuloTipoSelecionado(Map<String, TipoFormularioEntrega?> opcoes) {
-    for (final opcao in opcoes.entries) {
-      if (opcao.value == _tipoFormulario) return opcao.key;
-    }
-    return null;
-  }
-}
-
-class _CampoSelecao extends StatelessWidget {
-  const _CampoSelecao({required this.titulo, required this.child});
-
-  final String titulo;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        child,
-      ],
     );
   }
 }

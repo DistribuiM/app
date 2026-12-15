@@ -31,29 +31,8 @@ class _DateTextFieldState extends State<DateTextField> {
     return TextField(
       controller: _dateController,
       decoration: InputDecoration(
-        labelText: "Data*",
-        filled: true,
-        prefixIcon: Icon(Icons.calendar_today),
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Theme.of(context).primaryColor,
-            width: 2,
-          ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 25,
-        ),
+        labelText: 'Data*',
+        prefixIcon: const Icon(Icons.calendar_today),
       ),
       readOnly: true,
       onTap: () async {

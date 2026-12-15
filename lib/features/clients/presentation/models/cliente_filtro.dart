@@ -12,10 +12,23 @@ class ClienteFiltro {
   final bool? permiteVendasAPrazo;
 
   int get quantidadeAtivos {
-    return [cidade, idMotorista, permiteVendasAPrazo]
-        .where((valor) => valor != null)
-        .length;
+    return [
+      cidade,
+      idMotorista,
+      permiteVendasAPrazo,
+    ].where((valor) => valor != null).length;
   }
+
+  ClienteFiltro semCidade() => ClienteFiltro(
+    idMotorista: idMotorista,
+    permiteVendasAPrazo: permiteVendasAPrazo,
+  );
+
+  ClienteFiltro semMotorista() =>
+      ClienteFiltro(cidade: cidade, permiteVendasAPrazo: permiteVendasAPrazo);
+
+  ClienteFiltro semVendaPrazo() =>
+      ClienteFiltro(cidade: cidade, idMotorista: idMotorista);
 
   bool aceita(Cliente cliente) {
     if (cidade != null && cliente.endereco.cidade != cidade) return false;

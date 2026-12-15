@@ -37,31 +37,7 @@ class Input extends StatelessWidget {
             keyboardType ??
             (numberInput ? TextInputType.number : TextInputType.text),
         validator: validator,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hintText,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: Theme.of(context).primaryColor,
-              width: 2,
-            ),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 25,
-          ),
-        ),
+        decoration: InputDecoration(labelText: label, hintText: hintText),
       ),
     );
   }
