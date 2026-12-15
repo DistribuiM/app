@@ -178,6 +178,7 @@ class EntregaPage extends StatelessWidget {
 
   Widget _buildEntregaContent(Entrega entrega, DeliveryDetailsLoaded estado) {
     final corPagamento = entrega.pago ? Colors.green[700] : Colors.red[700];
+    final corValorPago = entrega.valorPago == 0 ? null : corPagamento;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -253,7 +254,7 @@ class EntregaPage extends StatelessWidget {
           const _Label(text: 'Valor Pago'),
           Text(
             'R\$${entrega.valorPago.toStringAsFixed(2)}',
-            style: TextStyle(fontSize: 16, color: corPagamento),
+            style: TextStyle(fontSize: 16, color: corValorPago),
           ),
           const SizedBox(height: 20),
           const _Label(text: 'Valor Pendente'),

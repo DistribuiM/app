@@ -576,7 +576,9 @@ class DeliveryListPageState extends State<DeliveryList> {
               Text(
                 "R\$${registro.valorPago.toStringAsFixed(2)}",
                 style: TextStyle(
-                  color: entrega == null || entrega.pago
+                  color: registro.valorPago == 0
+                      ? null
+                      : entrega == null || entrega.pago
                       ? Colors.green[700]
                       : Colors.red[700],
                   fontWeight: FontWeight.bold,

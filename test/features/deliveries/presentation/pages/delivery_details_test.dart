@@ -29,6 +29,7 @@ Entrega _makeEntrega({
   bool pago = false,
   bool entregue = true,
   String observacao = '',
+  double valorPago = 100,
 }) {
   return Entrega(
     id: 'entrega-1',
@@ -40,7 +41,7 @@ Entrega _makeEntrega({
     cidadeCliente: 'Cubatão',
     quantidadeSacos: 3,
     precoUnitario: 90,
-    valorPago: 100,
+    valorPago: valorPago,
     valorPendente: 170,
     formaPagamento: 'Pix',
     pago: pago,
@@ -135,6 +136,17 @@ void main() {
 
     expect(find.text('Pago'), findsOneWidget);
     expect(find.text('Não entregue'), findsOneWidget);
+  });
+
+  testWidgets('mostra valor pago zero com a cor padrão do texto', (
+    tester,
+  ) async {
+    final entrega = _makeEntrega(valorPago: 0);
+    registerCubit(DeliveryDetailsLoaded(entrega), entrega);
+    await tester.pumpWidget(_buildPage(entrega, _usuario()));
+
+    final valorPago = tester.widget<Text>(find.text('R\$0.00'));
+    expect(valorPago.style?.color, isNull);
   });
 
   testWidgets('omite observação vazia ou só com espaços', (tester) async {

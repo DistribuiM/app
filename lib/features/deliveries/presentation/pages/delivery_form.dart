@@ -371,6 +371,8 @@ class _DeliveryFormState extends State<DeliveryForm> {
                             SeletorImagem(
                               onImageSelected: (imagem) =>
                                   _comprovante = imagem,
+                              onImageRemoved: () =>
+                                  setState(() => _comprovante = null),
                             ),
                           if (!_ehPagamento) const SizedBox(height: 20),
                         ],
