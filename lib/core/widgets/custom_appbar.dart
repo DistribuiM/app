@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../core/di/injection_container.dart';
-import '../../features/auth/domain/repositories/auth_repository.dart';
-
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool leading;
   final Widget? titleContent;
   final List<Widget> actions;
+  final VoidCallback? onMenuPressed;
 
   const CustomAppBar({
     super.key,
@@ -15,6 +13,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading = false,
     this.titleContent,
     this.actions = const [],
+    this.onMenuPressed,
   });
 
   @override
@@ -30,17 +29,14 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
               message: 'Voltar',
               child: BackButton(color: Colors.white),
             )
+          : onMenuPressed != null
+          ? IconButton(
+              tooltip: 'Abrir menu',
+              onPressed: onMenuPressed,
+              icon: const Icon(Icons.menu, color: Colors.white),
+            )
           : null,
-      actions: [
-        ...actions,
-        IconButton(
-          icon: const Icon(Icons.logout, color: Colors.white),
-          onPressed: () async {
-            await getIt<AuthRepository>().signOut();
-          },
-          tooltip: 'Sair',
-        ),
-      ],
+      actions: actions,
     );
   }
 

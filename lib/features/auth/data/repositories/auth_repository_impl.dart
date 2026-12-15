@@ -64,6 +64,13 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    await authRemoteDataSource.signOut();
+    try {
+      await authRemoteDataSource.signOut();
+    } catch (error) {
+      debugPrint('Erro ao encerrar a sessão: $error');
+      throw const ServerFailure(
+        'Não foi possível sair da conta. Tente novamente.',
+      );
+    }
   }
 }

@@ -81,10 +81,7 @@ void main() {
     whenListen(
       deliveriesCubit,
       const Stream<DeliveryListState>.empty(),
-      initialState: DeliveryListLoaded(
-        entregas,
-        pagamentos: pagamentos,
-      ),
+      initialState: DeliveryListLoaded(entregas, pagamentos: pagamentos),
     );
     getIt.registerFactory<ClientDeliveriesCubit>(() => deliveriesCubit);
 
@@ -102,7 +99,7 @@ void main() {
     await renderPage(tester, cargo: CargoUsuario.admin);
 
     expect(find.byTooltip('Opções do cliente'), findsOneWidget);
-    expect(find.byTooltip('Sair'), findsOneWidget);
+    expect(find.byTooltip('Sair'), findsNothing);
   });
 
   testWidgets('admin precisa confirmar a exclusão do cliente', (tester) async {
@@ -120,7 +117,7 @@ void main() {
     await renderPage(tester, cargo: CargoUsuario.motorista);
 
     expect(find.byTooltip('Opções do cliente'), findsNothing);
-    expect(find.byTooltip('Sair'), findsOneWidget);
+    expect(find.byTooltip('Sair'), findsNothing);
   });
 
   testWidgets('mostra vendas a prazo permitidas com título e ícone', (
