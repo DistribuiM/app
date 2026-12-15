@@ -14,6 +14,7 @@ import '../../../../core/widgets/custom_appbar.dart';
 import '../../../../core/widgets/custom_bottom_appbar.dart';
 import '../../../deliveries/presentation/pages/delivery_list.dart';
 import '../../../deliveries/domain/entities/filtros_entrega.dart';
+import '../widgets/app_drawer.dart';
 import '../../../reports/presentation/pages/report_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -26,6 +27,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final ValueNotifier<int> _selectedIndex = ValueNotifier<int>(0);
   final GlobalKey<DeliveryListPageState> _deliveryListKey =
       GlobalKey<DeliveryListPageState>();
@@ -96,6 +98,7 @@ class _HomePageState extends State<HomePage> {
       TabDestination(
         appBar: CustomAppBar(
           title: 'Clientes',
+          onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
           titleContent: AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
             transitionBuilder: (child, animation) =>
@@ -155,6 +158,7 @@ class _HomePageState extends State<HomePage> {
       TabDestination(
         appBar: CustomAppBar(
           title: 'Entregas',
+          onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
           actions: [
             IconButton(
               tooltip: 'Filtrar entregas',
@@ -173,7 +177,10 @@ class _HomePageState extends State<HomePage> {
       ),
       if (widget.usuario.isAdmin)
         TabDestination(
-          appBar: CustomAppBar(title: 'Resumo'),
+          appBar: CustomAppBar(
+            title: 'Resumo',
+            onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+          ),
           body: ReportPage(usuario: widget.usuario),
         ),
     ];
@@ -186,7 +193,9 @@ class _HomePageState extends State<HomePage> {
           final currentTab = destinations[index];
 
           return Scaffold(
+            key: _scaffoldKey,
             appBar: currentTab.appBar,
+            drawer: AppDrawer(usuario: widget.usuario),
             body: currentTab.body,
             floatingActionButton: index == 2
                 ? null

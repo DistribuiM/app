@@ -33,27 +33,28 @@ void main() {
     );
   });
 
-  test('converte erro do Google em AuthFailure sem verificar cadastro', () async {
-    when(
-      () => authRemoteDataSource.signInWithGoogle(),
-    ).thenThrow(Exception('Falha no Google'));
+  test(
+    'converte erro do Google em AuthFailure sem verificar cadastro',
+    () async {
+      when(
+        () => authRemoteDataSource.signInWithGoogle(),
+      ).thenThrow(Exception('Falha no Google'));
 
-    await expectLater(
-      repository.signInWithGoogle(),
-      throwsA(
-        isA<AuthFailure>().having(
-          (failure) => failure.message,
-          'message',
-          'Não foi possível entrar com o Google. Tente novamente.',
+      await expectLater(
+        repository.signInWithGoogle(),
+        throwsA(
+          isA<AuthFailure>().having(
+            (failure) => failure.message,
+            'message',
+            'Não foi possível entrar com o Google. Tente novamente.',
+          ),
         ),
-      ),
-    );
+      );
 
-    verifyNever(() => authRemoteDataSource.signOut());
-    verifyNever(
-      () => usuarioRemoteDataSource.buscarMotoristaPorId(any()),
-    );
-  });
+      verifyNever(() => authRemoteDataSource.signOut());
+      verifyNever(() => usuarioRemoteDataSource.buscarMotoristaPorId(any()));
+    },
+  );
 
   test('converte erro na busca em ServerFailure e faz signOut', () async {
     when(
@@ -139,5 +140,22 @@ void main() {
     expect(await repository.signInWithGoogle(), same(usuario));
 
     verifyNever(() => authRemoteDataSource.signOut());
+  });
+
+  test('converte falha técnica ao sair em ServerFailure', () async {
+    when(
+      () => authRemoteDataSource.signOut(),
+    ).thenThrow(Exception('Falha ao encerrar sessão'));
+
+    await expectLater(
+      repository.signOut(),
+      throwsA(
+        isA<ServerFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'Não foi possível sair da conta. Tente novamente.',
+        ),
+      ),
+    );
   });
 }

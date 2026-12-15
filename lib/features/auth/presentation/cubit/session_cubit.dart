@@ -34,6 +34,10 @@ class SessionCubit extends Cubit<SessionState> {
   final AuthRepository _authRepository;
   late final StreamSubscription<Usuario?> _sessionSubscription;
 
+  Future<void> signOut() async {
+    await _authRepository.signOut();
+  }
+
   @override
   Future<void> close() async {
     await _sessionSubscription.cancel();
