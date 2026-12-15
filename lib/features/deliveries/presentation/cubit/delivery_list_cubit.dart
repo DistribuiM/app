@@ -34,9 +34,13 @@ class DeliveryListCubit extends Cubit<DeliveryListState> {
   FiltrosEntrega _filtros = const FiltrosEntrega();
   int _requestId = 0;
 
-  void ouvirEntregas(Usuario usuario) {
+  void ouvirEntregas(
+    Usuario usuario, {
+    FiltrosEntrega filtrosIniciais = const FiltrosEntrega(),
+  }) {
     final requestId = ++_requestId;
     unawaited(_cancelarAssinaturas());
+    _filtros = filtrosIniciais;
     _entregasSemFiltro = null;
     _pagamentosSemFiltro = null;
     _clientes = {};

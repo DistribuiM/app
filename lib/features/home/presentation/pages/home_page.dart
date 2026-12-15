@@ -13,6 +13,7 @@ import '../../../clients/presentation/pages/client_list.dart';
 import '../../../../core/widgets/custom_appbar.dart';
 import '../../../../core/widgets/custom_bottom_appbar.dart';
 import '../../../deliveries/presentation/pages/delivery_list.dart';
+import '../../../deliveries/domain/entities/filtros_entrega.dart';
 import '../../../reports/presentation/pages/report_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -33,6 +34,7 @@ class _HomePageState extends State<HomePage> {
   bool _buscaClientesAberta = false;
   String _consultaNomeCliente = '';
   ClienteFiltro _filtroClientes = const ClienteFiltro();
+  FiltrosEntrega _filtrosEntregas = const FiltrosEntrega();
 
   @override
   void dispose() {
@@ -127,11 +129,7 @@ class _HomePageState extends State<HomePage> {
             Builder(
               builder: (contexto) => IconButton(
                 tooltip: 'Filtros',
-                icon: Badge(
-                  isLabelVisible: _filtroClientes.quantidadeAtivos > 0,
-                  label: Text('${_filtroClientes.quantidadeAtivos}'),
-                  child: const Icon(Icons.filter_list, color: Colors.white),
-                ),
+                icon: const Icon(Icons.filter_list, color: Colors.white),
                 onPressed: () => _abrirFiltros(contexto),
               ),
             ),
@@ -149,6 +147,9 @@ class _HomePageState extends State<HomePage> {
           usuario: widget.usuario,
           searchQuery: _consultaNomeCliente,
           filtro: _filtroClientes,
+          onFiltroAlterado: (filtro) {
+            setState(() => _filtroClientes = filtro);
+          },
         ),
       ),
       TabDestination(
@@ -162,7 +163,13 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-        body: DeliveryList(key: _deliveryListKey),
+        body: DeliveryList(
+          key: _deliveryListKey,
+          filtrosIniciais: _filtrosEntregas,
+          onFiltrosAlterados: (filtros) {
+            setState(() => _filtrosEntregas = filtros);
+          },
+        ),
       ),
       if (widget.usuario.isAdmin)
         TabDestination(

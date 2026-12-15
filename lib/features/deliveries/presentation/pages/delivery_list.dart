@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/widgets/data_row_press_color.dart';
+import '../../../../core/widgets/filter_sheet_components.dart';
 import '../../../auth/presentation/cubit/session_cubit.dart';
 import '../../../auth/presentation/cubit/session_state.dart';
 import '../../domain/entities/entrega.dart';
@@ -16,7 +17,14 @@ import '../widgets/delivery_filters_sheet.dart';
 import '../../../payments/domain/entities/pagamento.dart';
 
 class DeliveryList extends StatefulWidget {
-  const DeliveryList({super.key});
+  const DeliveryList({
+    super.key,
+    this.filtrosIniciais = const FiltrosEntrega(),
+    this.onFiltrosAlterados,
+  });
+
+  final FiltrosEntrega filtrosIniciais;
+  final ValueChanged<FiltrosEntrega>? onFiltrosAlterados;
 
   @override
   DeliveryListPageState createState() => DeliveryListPageState();
@@ -36,14 +44,20 @@ class DeliveryListPageState extends State<DeliveryList> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
       builder: (_) => DeliveryFiltersSheet(
         entregas: state.entregasSemFiltro,
         pagamentos: state.pagamentosSemFiltro,
         clientes: state.clientes,
         filtrosIniciais: state.filtros,
-        onApply: cubit.aplicarFiltros,
+        onApply: (filtros) => _aplicarFiltros(cubit, filtros),
       ),
     );
+  }
+
+  void _aplicarFiltros(DeliveryListCubit cubit, FiltrosEntrega filtros) {
+    cubit.aplicarFiltros(filtros);
+    widget.onFiltrosAlterados?.call(filtros);
   }
 
   List<_EntregaDia> _agruparPorDia(List<_RegistroLista> registros) {
@@ -140,7 +154,11 @@ class DeliveryListPageState extends State<DeliveryList> {
 
     final usuario = sessionState.usuario;
     return BlocProvider(
-      create: (_) => getIt<DeliveryListCubit>()..ouvirEntregas(usuario),
+      create: (_) => getIt<DeliveryListCubit>()
+        ..ouvirEntregas(
+          usuario,
+          filtrosIniciais: widget.filtrosIniciais,
+        ),
       child: BlocBuilder<DeliveryListCubit, DeliveryListState>(
         builder: (context, state) {
           _deliveryListCubit = context.read<DeliveryListCubit>();
@@ -162,9 +180,10 @@ class DeliveryListPageState extends State<DeliveryList> {
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed: () => context
-                        .read<DeliveryListCubit>()
-                        .ouvirEntregas(usuario),
+                    onPressed: () => context.read<DeliveryListCubit>().ouvirEntregas(
+                      usuario,
+                      filtrosIniciais: widget.filtrosIniciais,
+                    ),
                     child: const Text('Tentar novamente'),
                   ),
                 ],
@@ -328,15 +347,13 @@ class DeliveryListPageState extends State<DeliveryList> {
         ),
       ),
     ];
-    final tags = <Widget>[];
+    final tags = <FilterTagData>[];
 
     void adicionarTag(CampoFiltroEntrega campo, String rotulo) {
       tags.add(
-        InputChip(
-          label: Text(rotulo),
-          deleteIcon: const Icon(Icons.close, size: 18),
-          onDeleted: () => cubit.removerFiltro(campo),
-          visualDensity: VisualDensity.compact,
+        FilterTagData(
+          label: rotulo,
+          onDeleted: () => _aplicarFiltros(cubit, filtros.sem(campo)),
         ),
       );
     }
@@ -395,10 +412,7 @@ class DeliveryListPageState extends State<DeliveryList> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Wrap(spacing: 8, runSpacing: 0, children: tags),
-    );
+    return FilterTags(tags: tags);
   }
 
   String _nomeMotorista(List<_RegistroLista> registros, String id) {

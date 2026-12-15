@@ -140,6 +140,11 @@ existindo para o DeliveryFormCubit.
   resolva a opção escolhida por um texto que possa se repetir (nada de
   indexWhere por nome): use rótulos únicos e um Map<String, T> de rótulo
   para objeto.
+- `AppTheme.light()` centraliza o tema da aplicação e a decoração padrão dos
+  campos; evite repetir estilos de `InputDecoration` nos widgets.
+- Filtros compartilham `FilterDropdown`, `FilterSheetHeader` e
+  `FilterSheetActions` em `core/widgets`; cada feature mantém seus próprios
+  critérios, validações e modelo de filtro.
 - Rótulos: motoristas = nome, e 'nome (email)' só nos nomes repetidos;
   clientes = 'nome - cidade', e 'nome - cidade (telefone)' só nos
   repetidos, com ' #id' ao final se ainda repetir.

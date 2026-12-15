@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/di/injection_container.dart';
 import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/cubit/session_cubit.dart';
 import 'features/auth/presentation/cubit/session_state.dart';
 import 'firebase_options.dart';
@@ -52,12 +53,7 @@ class MyApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         title: 'DistribuiM',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color.fromARGB(255, 0, 98, 5),
-          ),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.light(),
       ),
     );
   }

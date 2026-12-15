@@ -6,6 +6,7 @@ import 'package:app_distribuim/features/auth/presentation/cubit/session_state.da
 import 'package:app_distribuim/features/clients/presentation/cubit/client_list_cubit.dart';
 import 'package:app_distribuim/features/clients/presentation/cubit/client_list_state.dart';
 import 'package:app_distribuim/features/deliveries/domain/entities/entrega.dart';
+import 'package:app_distribuim/features/deliveries/domain/entities/filtros_entrega.dart';
 import 'package:app_distribuim/features/deliveries/presentation/cubit/delivery_list_cubit.dart';
 import 'package:app_distribuim/features/deliveries/presentation/cubit/delivery_list_state.dart';
 import 'package:app_distribuim/features/deliveries/presentation/cubit/delivery_form_cubit.dart';
@@ -81,7 +82,12 @@ void main() {
       observacao: '',
     );
     final deliveryListCubit = MockDeliveryListCubit();
-    when(() => deliveryListCubit.ouvirEntregas(usuario)).thenReturn(null);
+    when(
+      () => deliveryListCubit.ouvirEntregas(
+        usuario,
+        filtrosIniciais: const FiltrosEntrega(),
+      ),
+    ).thenReturn(null);
     whenListen(
       deliveryListCubit,
       const Stream<DeliveryListState>.empty(),
@@ -113,7 +119,7 @@ void main() {
     await tester.tap(find.byTooltip('Filtrar entregas'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Filtrar entregas'), findsOneWidget);
+    expect(find.text('Filtros'), findsOneWidget);
     expect(find.text('Tipo de formulário'), findsOneWidget);
   });
 
@@ -160,7 +166,12 @@ void main() {
       formaPagamento: 'Dinheiro',
     );
     final deliveryListCubit = MockDeliveryListCubit();
-    when(() => deliveryListCubit.ouvirEntregas(usuario)).thenReturn(null);
+    when(
+      () => deliveryListCubit.ouvirEntregas(
+        usuario,
+        filtrosIniciais: const FiltrosEntrega(),
+      ),
+    ).thenReturn(null);
     whenListen(
       deliveryListCubit,
       const Stream<DeliveryListState>.empty(),
@@ -211,7 +222,12 @@ void main() {
       formaPagamento: 'Dinheiro',
     );
     final deliveryListCubit = MockDeliveryListCubit();
-    when(() => deliveryListCubit.ouvirEntregas(usuario)).thenReturn(null);
+    when(
+      () => deliveryListCubit.ouvirEntregas(
+        usuario,
+        filtrosIniciais: const FiltrosEntrega(),
+      ),
+    ).thenReturn(null);
     whenListen(
       deliveryListCubit,
       const Stream<DeliveryListState>.empty(),

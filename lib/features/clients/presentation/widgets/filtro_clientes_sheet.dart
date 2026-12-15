@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/filter_dropdown.dart';
+import '../../../../core/widgets/filter_sheet_components.dart';
 import '../models/cliente_filtro.dart';
 
 class FiltroClientesSheet extends StatefulWidget {
@@ -32,26 +35,35 @@ class _FiltroClientesSheetState extends State<FiltroClientesSheet> {
     _permiteVendasAPrazo = widget.filtroAtual.permiteVendasAPrazo;
   }
 
-  Widget _campo<T>({
-    required String rotulo,
-    required T? valor,
-    required List<DropdownMenuItem<T?>> itens,
-    required ValueChanged<T?> aoMudar,
-  }) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: rotulo,
-        border: const OutlineInputBorder(),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T?>(
-          value: valor,
-          isExpanded: true,
-          items: itens,
-          onChanged: aoMudar,
-        ),
-      ),
-    );
+  Map<String, String?> get _opcoesCidades {
+    final opcoes = <String, String?>{'Todas': null};
+    for (final cidade in widget.cidades) {
+      if (!opcoes.containsKey(cidade)) opcoes[cidade] = cidade;
+    }
+    return opcoes;
+  }
+
+  Map<String, String?> get _opcoesMotoristas {
+    final contagensPorNome = <String, int>{};
+    for (final nome in widget.motoristas.values) {
+      final chave = nome.toLowerCase();
+      contagensPorNome.update(
+        chave,
+        (contagem) => contagem + 1,
+        ifAbsent: () => 1,
+      );
+    }
+
+    final opcoes = <String, String?>{'Todos': null};
+    for (final entry in widget.motoristas.entries) {
+      final nome = entry.value;
+      var rotulo = contagensPorNome[nome.toLowerCase()]! > 1
+          ? '$nome (${entry.key})'
+          : nome;
+      if (opcoes.containsKey(rotulo)) rotulo = '$rotulo #${entry.key}';
+      opcoes[rotulo] = entry.key;
+    }
+    return opcoes;
   }
 
   @override
@@ -68,86 +80,59 @@ class _FiltroClientesSheetState extends State<FiltroClientesSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Filtros',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
+            FilterSheetHeader(title: 'Filtros', onClose: () => context.pop()),
             const SizedBox(height: 16),
-            _campo<String>(
-              rotulo: 'Cidade',
-              valor: _cidade,
-              itens: [
-                const DropdownMenuItem<String?>(
-                  value: null,
-                  child: Text('Todas'),
-                ),
-                ...widget.cidades.map(
-                  (cidade) => DropdownMenuItem<String?>(
-                    value: cidade,
-                    child: Text(cidade),
-                  ),
-                ),
-              ],
-              aoMudar: (valor) => setState(() => _cidade = valor),
-            ),
-            if (widget.motoristas.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _campo<String>(
-                rotulo: 'Motorista responsável',
-                valor: _idMotorista,
-                itens: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Todos'),
-                  ),
-                  ...widget.motoristas.entries.map(
-                    (entrada) => DropdownMenuItem<String?>(
-                      value: entrada.key,
-                      child: Text(entrada.value),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FilterDropdown<String>(
+                      label: 'Cidade',
+                      options: _opcoesCidades,
+                      value: _cidade,
+                      onChanged: (valor) => setState(() => _cidade = valor),
                     ),
-                  ),
-                ],
-                aoMudar: (valor) => setState(() => _idMotorista = valor),
+                    if (widget.motoristas.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      FilterDropdown<String>(
+                        label: 'Motorista responsável',
+                        options: _opcoesMotoristas,
+                        value: _idMotorista,
+                        onChanged: (valor) =>
+                            setState(() => _idMotorista = valor),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    FilterDropdown<bool>(
+                      label: 'Venda a prazo',
+                      options: const {
+                        'Todos': null,
+                        'Permite': true,
+                        'Não permite': false,
+                      },
+                      value: _permiteVendasAPrazo,
+                      onChanged: (valor) =>
+                          setState(() => _permiteVendasAPrazo = valor),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+                ),
               ),
-            ],
-            const SizedBox(height: 12),
-            _campo<bool>(
-              rotulo: 'Venda a prazo',
-              valor: _permiteVendasAPrazo,
-              itens: const [
-                DropdownMenuItem<bool?>(value: null, child: Text('Todos')),
-                DropdownMenuItem<bool?>(value: true, child: Text('Permite')),
-                DropdownMenuItem<bool?>(value: false, child: Text('Não permite')),
-              ],
-              aoMudar: (valor) => setState(() => _permiteVendasAPrazo = valor),
             ),
             const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context, const ClienteFiltro()),
-                    child: const Text('Limpar'),
-                  ),
+            FilterSheetActions(
+              clearLabel: 'Limpar',
+              applyLabel: 'Aplicar',
+              onClear: () => Navigator.pop(context, const ClienteFiltro()),
+              onApply: () => Navigator.pop(
+                context,
+                ClienteFiltro(
+                  cidade: _cidade,
+                  idMotorista: _idMotorista,
+                  permiteVendasAPrazo: _permiteVendasAPrazo,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.green[700],
-                    ),
-                    onPressed: () => Navigator.pop(
-                      context,
-                      ClienteFiltro(
-                        cidade: _cidade,
-                        idMotorista: _idMotorista,
-                        permiteVendasAPrazo: _permiteVendasAPrazo,
-                      ),
-                    ),
-                    child: const Text('Aplicar'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
